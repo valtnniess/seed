@@ -1,0 +1,137 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AgeGroup {
+  semillitas
+  exploradores
+  creadores
+  transformadores
+}
+
+enum ActivityType {
+  multiple_choice
+  scenario
+  classification
+  decision
+  challenge
+  observation
+  reflection
+}
+
+enum ResourceType {
+  video
+  article
+  activity
+  tool
+  book
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String
+  slug        String   @unique
+  description String
+  color       String
+  icon        String
+  order       Int      @default(0)
+  active      Boolean  @default(true)
+  courses     Course[]
+
+  @@index([active, order])
+}
+
+model Course {
+  id               Int                @id @default(autoincrement())
+  categoryId       Int
+  title            String
+  slug             String             @unique
+  description      String
+  estimatedMinutes Int                @default(15)
+  order            Int                @default(0)
+  active           Boolean            @default(true)
+  category         Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  adaptations      CourseAdaptation[]
+  progress         Progress[]
+
+  @@index([categoryId, order])
+}
+
+model CourseAdaptation {
+  id         Int        @id @default(autoincrement())
+  courseId   Int
+  ageGroup   AgeGroup
+  content    String
+  active     Boolean    @default(true)
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  slides     Slide[]
+  activities Activity[]
+  resources  Resource[]
+
+  @@unique([courseId, ageGroup])
+}
+
+model Slide {
+  id           Int              @id @default(autoincrement())
+  adaptationId Int
+  position     Int
+  type         String
+  title        String
+  content      Json
+  adaptation   CourseAdaptation @relation(fields: [adaptationId], references: [id], onDelete: Cascade)
+
+  @@unique([adaptationId, position])
+}
+
+model Activity {
+  id                 Int              @id @default(autoincrement())
+  courseAdaptationId Int
+  position           Int              @default(1)
+  type               ActivityType
+  question           String
+  options            Json?
+  correctAnswer      Json?
+  feedback           Json
+  adaptation         CourseAdaptation @relation(fields: [courseAdaptationId], references: [id], onDelete: Cascade)
+
+  @@index([courseAdaptationId])
+}
+
+model Resource {
+  id                 Int              @id @default(autoincrement())
+  courseAdaptationId Int
+  title              String
+  description        String
+  type               ResourceType
+  url                String?
+  verified           Boolean          @default(false)
+  active             Boolean          @default(true)
+  adaptation         CourseAdaptation @relation(fields: [courseAdaptationId], references: [id], onDelete: Cascade)
+
+  @@index([courseAdaptationId])
+}
+
+model Fact {
+  id       Int     @id @default(autoincrement())
+  text     String
+  category String
+  active   Boolean @default(true)
+}
+
+model Progress {
+  id                 Int      @id @default(autoincrement())
+  anonymousSessionId String
+  courseId           Int
+  completedSlides    Int[]
+  completed          Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+  course             Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([anonymousSessionId, courseId])
+  @@index([anonymousSessionId])
+}
